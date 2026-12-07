@@ -101,9 +101,9 @@ function mins(t){const[h,m]=t.split(':');return +h*60+ +m}
 function renderWeek(){
  const ds=weekDays(),td=ymd(new Date()),n=['一','二','三','四','五','六','日'];
  document.getElementById('ttl').textContent=ds[0].getFullYear()+'年'+(ds[0].getMonth()+1)+'月'+(off?'':' · 本週');
- document.getElementById('hd').innerHTML='<div></div>'+ds.map((d,i)=>{const k=ymd(d);return`<div data-d="${k}" class="${k==td?'tdy ':''}${k==sel?'sel':''}">${n[i]}<b>${d.getDate()}</b></div>`}).join('');
+ document.getElementById('hd').innerHTML='<div></div>'+ds.map((d,i)=>{const k=ymd(d);return`<div data-d="${k}" class="${k==td?'tdy ':''}${k==sel?'sel':''}">${n[i]}<b>${d.getDate()}</b><span style="font-size:12px;display:block;line-height:1.2">${S.ev.filter(e=>e.date==k&&e.ad).map(e=>e.icon).join('')}</span></div>`}).join('');
  let h='<div class="hrs">'+[...Array(24)].map((_,i)=>`<div>${i}:00</div>`).join('')+'</div>';
- ds.forEach(d=>{const k=ymd(d);h+=`<div class="col ${k==td?'tdy':''}">`+S.ev.filter(e=>e.date==k).map(e=>{const a=mins(e.start),b=Math.max(mins(e.end),a+30);return`<div class="ev ${e.imp?'imp':''} ${e.done?'done':''}" data-e="${e.id}" style="top:${a*.8}px;height:${(b-a)*.8}px">${e.icon}${esc(e.title)}</div>`}).join('')+'</div>'});
+ ds.forEach(d=>{const k=ymd(d);h+=`<div class="col ${k==td?'tdy':''}">`+S.ev.filter(e=>e.date==k&&!e.ad).map(e=>{const a=mins(e.start),b=Math.max(mins(e.end),a+30);return`<div class="ev ${e.imp?'imp':''} ${e.done?'done':''}" data-e="${e.id}" style="top:${a*.8}px;height:${(b-a)*.8}px">${e.icon}${esc(e.title)}</div>`}).join('')+'</div>'});
  document.getElementById('gr').innerHTML=h;
 }
 function lead(t){const hrs=(t.d||0)*24+(t.h||0)+(t.m||0)/60;if(hrs<5)return 1;if(hrs<=120)return 2;if(hrs<=240)return 5;return hrs/24/2}
@@ -115,7 +115,7 @@ function renderMain(){
  const m=document.getElementById('main');
  if(tab=='day'){
   const l=S.ev.filter(e=>e.date==sel).sort((a,b)=>a.start.localeCompare(b.start));
-  m.innerHTML=`<div class="m note">${sel}</div>`+(l.length?l.map(e=>`<div class="row"><button class="ck ${e.done?'on':''}" data-done="${e.id}">${e.done?'✓':''}</button><div class="t" style="${e.done?'text-decoration:line-through;opacity:.5':''}">${e.icon} ${esc(e.title)}${e.imp?' <b style="color:var(--red)">重要</b>':''}<div class="m">${e.start} – ${e.end}${e.sid?' · 重複':''}${e.hm?' · 月曆不顯示':''}</div></div><button class="x" data-mo="${e.id}" title="是否顯示在月曆" style="${e.hm?'opacity:.3':''}">📅</button><button class="x" data-edit="${e.id}">✎</button><button class="x" data-del="${e.id}">×</button></div>`).join(''):'<div class="empty">這天沒有行程，點「新增」加入</div>');
+  m.innerHTML=`<div class="m note">${sel}</div>`+(l.length?l.map(e=>`<div class="row"><button class="ck ${e.done?'on':''}" data-done="${e.id}">${e.done?'✓':''}</button><div class="t" style="${e.done?'text-decoration:line-through;opacity:.5':''}">${e.icon} ${esc(e.title)}${e.imp?' <b style="color:var(--red)">重要</b>':''}<div class="m">${e.ad?'標記日期':e.start+' – '+e.end}${e.sid?' · 重複':''}${e.hm?' · 月曆不顯示':''}</div></div><button class="x" data-mo="${e.id}" title="是否顯示在月曆" style="${e.hm?'opacity:.3':''}">📅</button><button class="x" data-edit="${e.id}">✎</button><button class="x" data-del="${e.id}">×</button></div>`).join(''):'<div class="empty">這天沒有行程，點「新增」加入</div>');
  }else if(tab=='todo'){
   const us=units(),q=[[],[],[],[]];
   us.forEach(u=>{q[(u.imp?0:2)+(urgent(u)?0:1)].push(u)});
@@ -130,12 +130,12 @@ function renderMain(){
 function needHtml(p,v){v=v||{};return`<div class="g"><input type="number" min="0" id="${p}d" value="${v.d||''}">天<input type="number" min="0" id="${p}h" value="${v.h||''}">時<input type="number" min="0" id="${p}m" value="${v.m||''}">分</div>`}
 function getNeed(p){return{d:+document.getElementById(p+'d').value||0,h:+document.getElementById(p+'h').value||0,m:+document.getElementById(p+'m').value||0}}
 function renderForm(m){
- const t=form.type,ed=editId?(t=='ev'?S.ev:S.tk).find(a=>a.id==editId):null,V=ed||{},R=form.rep||{on:false,n:7,c:10,u:''},SM=form.sm!=null?form.sm:(ed?!V.hm:true);
+ const t=form.type,ed=editId?(t=='ev'?S.ev:S.tk).find(a=>a.id==editId):null,V=ed||{},R=form.rep||{on:false,n:7,c:10,u:''},SM=form.sm!=null?form.sm:(ed?!V.hm:true),AD=form.ad!=null?form.ad:!!V.ad;
  let h=(ed?'<div class="note">編輯中</div>':'')+`<div class="seg" style="${ed?'display:none':''}"><button class="nb ${t=='ev'?'on':''}" data-ty="ev">日程</button><button class="nb ${t=='tk'?'on':''}" data-ty="tk">待辦事項</button></div><div class="f">`;
  if(t=='ev'){
   h+=`<label>事項</label><input type="text" id="ft" value="${esc(V.title||'')}" placeholder="例如：開會">
   <label>日期</label><input type="date" id="fd" value="${V.date||sel}">
-  <label>時間（起 – 迄）</label><div class="g"><input type="time" id="fs" value="${V.start||'09:00'}"><input type="time" id="fe" value="${V.end||'10:00'}"></div>
+  <label><input type="checkbox" id="fad" ${AD?'checked':''}> 只標記日期（不指定時間）</label><div id="tm" style="${AD?'display:none':''}"><label>時間（起 – 迄）</label><div class="g"><input type="time" id="fs" value="${V.start||'09:00'}"><input type="time" id="fe" value="${V.end||'10:00'}"></div></div>
   <label>圖標　目前：<span style="font-size:20px">${form.icon}</span>（會顯示在月曆上）</label>${recentHtml()}<div class="ic">${ICONS.map(ib).join('')}</div><div class="g" style="margin-top:6px"><input type="text" id="ci" placeholder="自訂：貼上任何表情符號或1–2個字"><button class="nb" type="button" id="cib">使用</button></div>
   <label><input type="checkbox" id="fi" ${form.imp?'checked':''}> 重要（在週曆中醒目標示）</label><label><input type="checkbox" id="fm" ${SM?'checked':''}> 顯示在月曆上（可之後逐次調整）</label>${ed&&V.sid?'<label><input type="checkbox" id="fa"> 同時套用到此系列之後的所有日程</label>':`<label><input type="checkbox" id="rp" ${R.on?'checked':''}> 重複</label><div class="g">每<input type="number" min="1" id="rn" value="${R.n}">天一次，共<input type="number" min="1" max="200" id="rc" value="${R.c}">次</div><div class="g">或到<input type="date" id="ru" value="${R.u||''}">為止（填日期則以日期為準）</div>`}`;
  }else{
@@ -149,20 +149,21 @@ function renderForm(m){
  m.innerHTML=h+`<button class="pri" id="sv">${ed?'儲存修改':'儲存'}</button>${ed?'<button class="nb" style="width:100%;margin-top:8px" id="cn">取消</button>':''}${ed&&ed.sid?'<button class="nb" style="width:100%;margin-top:8px;color:var(--red)" id="ds">刪除這筆及之後的同系列日程</button>':''}</div>`;
  m.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>{form.type=b.dataset.ty;form.subs=[];renderForm(m)});
  m.querySelectorAll('[data-ic]').forEach(b=>b.onclick=()=>{keepRep();form.imp=document.getElementById('fi').checked;form.icon=b.dataset.ic;const g=i=>document.getElementById(i),v=['ft','fd','fs','fe'].map(i=>g(i).value);renderForm(m);['ft','fd','fs','fe'].forEach((i,k)=>g(i).value=v[k])});
+ const fad=document.getElementById('fad');if(fad)fad.onchange=()=>{document.getElementById('tm').style.display=fad.checked?'none':''};
  const cib=document.getElementById('cib');if(cib)cib.onclick=()=>{const c=Array.from(document.getElementById('ci').value.trim()).slice(0,2).join('');if(!c)return;keepRep();form.imp=document.getElementById('fi').checked;form.icon=c;const g=i=>document.getElementById(i),v=['ft','fd','fs','fe'].map(i=>g(i).value);renderForm(m);['ft','fd','fs','fe'].forEach((i,k)=>g(i).value=v[k])};
  const ds=document.getElementById('ds');if(ds)ds.onclick=()=>{S.ev=S.ev.filter(x=>!(x.sid==ed.sid&&x.date>=ed.date));editId=null;save();tab='day';renderAll()};
- const cn=document.getElementById('cn');if(cn)cn.onclick=()=>{editId=null;form.sm=null;form.rep=null;form.subs=[];form.imp=false;tab=t=='ev'?'day':'todo';renderAll()};
+ const cn=document.getElementById('cn');if(cn)cn.onclick=()=>{editId=null;form.sm=null;form.ad=null;form.rep=null;form.subs=[];form.imp=false;tab=t=='ev'?'day':'todo';renderAll()};
  const as=document.getElementById('as');
  if(as)as.onclick=()=>{collect();form.subs.push({title:'',need:{},dl:''});renderForm(m);restore()};
  document.getElementById('sv').onclick=()=>{
   const title=document.getElementById('ft').value.trim();if(!title){document.getElementById('ft').focus();return}
   form.imp=document.getElementById('fi').checked;
   if(t=='ev'){const s=document.getElementById('fs').value,e=document.getElementById('fe').value;
-   const o={title,date:document.getElementById('fd').value||sel,start:s,end:e>s?e:s,icon:form.icon,imp:form.imp,hm:!document.getElementById('fm').checked};if(ed){const old=ed.date;Object.assign(ed,o);if(!ed.sid)genRep(o,ed);if(ed.sid&&document.getElementById('fa')&&document.getElementById('fa').checked){const dd=Math.round((pd(o.date)-pd(old))/864e5);S.ev.filter(x=>x.sid==ed.sid&&x!==ed&&x.date>old).forEach(x=>{const nd=pd(x.date);nd.setDate(nd.getDate()+dd);Object.assign(x,{title:o.title,start:o.start,end:o.end,icon:o.icon,imp:o.imp,date:ymd(nd)})})}}
+   const ad=document.getElementById('fad').checked;const o={title,date:document.getElementById('fd').value||sel,start:ad?'00:00':s,end:ad?'00:00':(e>s?e:s),ad,icon:form.icon,imp:form.imp,hm:!document.getElementById('fm').checked};if(ed){const old=ed.date;Object.assign(ed,o);if(!ed.sid)genRep(o,ed);if(ed.sid&&document.getElementById('fa')&&document.getElementById('fa').checked){const dd=Math.round((pd(o.date)-pd(old))/864e5);S.ev.filter(x=>x.sid==ed.sid&&x!==ed&&x.date>old).forEach(x=>{const nd=pd(x.date);nd.setDate(nd.getDate()+dd);Object.assign(x,{title:o.title,start:o.start,end:o.end,ad:o.ad,icon:o.icon,imp:o.imp,date:ymd(nd)})})}}
    else genRep(o,null);
    sel=o.date;tab='day';
   }else{collect();const o={title,imp:form.imp,need:getNeed('n'),dl:document.getElementById('fdl').value,subs:form.subs.filter(s=>s.title).map(s=>({done:false,...s}))};if(ed)Object.assign(ed,o);else S.tk.push({id:uid(),done:false,...o});tab='todo'}
-  form.subs=[];form.imp=false;form.rep=null;form.sm=null;editId=null;save();renderAll();
+  form.subs=[];form.imp=false;form.rep=null;form.sm=null;form.ad=null;editId=null;save();renderAll();
  };
 }
 let keep={};
@@ -171,7 +172,7 @@ function restore(){const g=id=>document.getElementById(id);g('ft').value=keep.t;
 function genRep(o,ed){const g=i=>document.getElementById(i);if(!g('rp')||!g('rp').checked){if(!ed)S.ev.push({id:uid(),done:false,...o});return}
  const n=Math.max(1,+g('rn').value||1),u=g('ru').value,c=u?200:Math.min(200,Math.max(1,+g('rc').value||1)),sid=uid();
  for(let i=0;i<c;i++){const d=pd(o.date);d.setDate(d.getDate()+i*n);const k=ymd(d);if(u&&k>u)break;if(i==0&&ed)ed.sid=sid;else S.ev.push({id:uid(),done:false,sid,...o,date:k})}}
-function keepRep(){const g=i=>document.getElementById(i);if(g('rp'))form.rep={on:g('rp').checked,n:g('rn').value,c:g('rc').value,u:g('ru').value};if(g('fm'))form.sm=g('fm').checked}
+function keepRep(){const g=i=>document.getElementById(i);if(g('rp'))form.rep={on:g('rp').checked,n:g('rn').value,c:g('rc').value,u:g('ru').value};if(g('fm'))form.sm=g('fm').checked;if(g('fad'))form.ad=g('fad').checked}
 function recent(){const c={};S.ev.forEach(e=>c[e.icon]=(c[e.icon]||0)+1);return Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,12)}
 function ib(i){return`<button type="button" data-ic="${esc(i)}" title="${esc(S.labels[i]||'')}" class="${form.icon==i?'on':''}">${esc(i)}</button>`}
 function recentHtml(){const r=recent();return r.length?'<div class="note">最近用過</div><div class="ic">'+r.map(ib).join('')+'</div><div class="note">全部圖標</div>':''}
@@ -191,7 +192,7 @@ function renderMonth(){
 }
 function renderSum(m){
  const f=monthDate(),mn=f.getMonth(),p=f.getFullYear()+'-'+String(mn+1).padStart(2,'0'),A={};
- S.ev.filter(e=>e.date.startsWith(p)).forEach(e=>{const a=A[e.icon]=A[e.icon]||{n:0,mi:0,dn:0};a.n++;a.mi+=mins(e.end)-mins(e.start);if(e.done)a.dn++});
+ S.ev.filter(e=>e.date.startsWith(p)&&!e.ad).forEach(e=>{const a=A[e.icon]=A[e.icon]||{n:0,mi:0,dn:0};a.n++;a.mi+=mins(e.end)-mins(e.start);if(e.done)a.dn++});
  const ks=Object.keys(A).sort((a,b)=>A[b].n-A[a].n);
  m.innerHTML=`<div class="note">${mn+1}月統整（幫圖標取名，例如 🐻＝小明）</div>`+(ks.length?ks.map(k=>`<div class="row"><span style="font-size:24px">${k}</span><div class="t"><input type="text" class="lb" data-lb="${esc(k)}" value="${esc(S.labels[k]||'')}" placeholder="這個圖標是誰／什麼事項"></div><div class="m" style="text-align:right">${A[k].n} 次（完成 ${A[k].dn}）<br>${+(A[k].mi/60).toFixed(1)} 小時</div></div>`).join(''):'<div class="empty">這個月還沒有日程</div>');
  m.querySelectorAll('[data-lb]').forEach(i=>i.onchange=()=>{S.labels[i.dataset.lb]=i.value.trim();save()});
@@ -200,7 +201,7 @@ function renderOv(m){if(view=='m')return renderSum(m);
  const ds=weekDays(),td=ymd(new Date()),wn=['一','二','三','四','五','六','日'],ul=units().filter(u=>u.dl&&!u.done);
  let h='<div class="note">本週細項</div>',any=false;
  ds.forEach((d,i)=>{const k=ymd(d),es=S.ev.filter(e=>e.date==k).sort((a,b)=>a.start.localeCompare(b.start)),dl=ul.filter(u=>u.dl==k);if(!es.length&&!dl.length)return;any=true;
-  h+=`<div class="row" style="align-items:flex-start"><div style="width:48px;font-weight:600;color:${k==td?'var(--ac)':'var(--mut)'}">週${wn[i]}<br>${d.getMonth()+1}/${d.getDate()}</div><div class="t">`+es.map(e=>`<div>${e.icon} ${e.start}-${e.end} ${esc(e.title)}${e.imp?' <b style="color:var(--red)">重要</b>':''}</div>`).join('')+dl.map(u=>`<div style="color:var(--red)">⚑ 截止：${esc(u.title)}</div>`).join('')+'</div></div>'});
+  h+=`<div class="row" style="align-items:flex-start"><div style="width:48px;font-weight:600;color:${k==td?'var(--ac)':'var(--mut)'}">週${wn[i]}<br>${d.getMonth()+1}/${d.getDate()}</div><div class="t">`+es.map(e=>`<div>${e.icon} ${e.ad?'':e.start+'-'+e.end+' '}${esc(e.title)}${e.imp?' <b style="color:var(--red)">重要</b>':''}</div>`).join('')+dl.map(u=>`<div style="color:var(--red)">⚑ 截止：${esc(u.title)}</div>`).join('')+'</div></div>'});
  if(!any)h+='<div class="empty">這週沒有行程或截止事項</div>';m.innerHTML=h;return;
  h+='<div class="note" style="margin-top:14px">四週月曆（<span style="color:var(--red)">●</span> 重要日程　<span style="color:var(--ac)">⚑</span> 待辦截止）</div><div class="mc">'+wn.map(w=>`<div class="mh">${w}</div>`).join('');
  for(let i=0;i<28;i++){const d=new Date(ds[0]);d.setDate(d.getDate()+i);const k=ymd(d),im=S.ev.some(e=>e.date==k&&e.imp),dl=ul.some(u=>u.dl==k);
@@ -208,7 +209,7 @@ function renderOv(m){if(view=='m')return renderSum(m);
  m.innerHTML=h+'</div>';
  m.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{const k=b.dataset.md,t0=new Date();t0.setHours(0,0,0,0);const mon=new Date(t0);mon.setDate(t0.getDate()-(t0.getDay()+6)%7);off=Math.floor(Math.round((pd(k)-mon)/864e5)/7);sel=k;tab='day';renderAll()});
 }
-function startEv(id){const x=S.ev.find(a=>a.id==id);editId=id;form.type='ev';form.icon=x.icon;form.imp=x.imp;form.sm=null;form.rep=null;sel=x.date;tab='add';renderAll();document.getElementById('main').scrollIntoView({behavior:'smooth'})}
+function startEv(id){const x=S.ev.find(a=>a.id==id);editId=id;form.type='ev';form.icon=x.icon;form.imp=x.imp;form.sm=null;form.ad=null;form.rep=null;sel=x.date;tab='add';renderAll();document.getElementById('main').scrollIntoView({behavior:'smooth'})}
 function renderAll(){renderWeek();renderMonth();renderMain()}
 document.getElementById('pv').onclick=()=>{view=='w'?off--:mo--;renderAll()};
 document.getElementById('nx').onclick=()=>{view=='w'?off++:mo++;renderAll()};
