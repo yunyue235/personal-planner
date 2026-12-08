@@ -33,7 +33,7 @@ button,input,select{font:inherit;color:inherit}
 .col{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 48px}
 .col.tdy{background-color:var(--acbg)}
 .ev{position:absolute;left:1px;right:1px;background:var(--acbg);border-left:3px solid var(--ac);border-radius:4px;font-size:10px;line-height:1.2;overflow:hidden;padding:1px 2px;cursor:pointer}
-.ev.imp{background:var(--ac);color:#fff;border-color:var(--red)}
+.ev.imp{background:var(--red);color:#fff;border-color:var(--red)}
 .ev.done{opacity:.4;text-decoration:line-through}
 .tabs{display:flex;margin:12px 0 8px;border-bottom:1px solid var(--line)}
 .tabs button{flex:1;border:0;background:none;padding:8px;cursor:pointer;color:var(--mut);border-bottom:2px solid transparent}
@@ -72,6 +72,8 @@ button,input,select{font:inherit;color:inherit}
 .lb{width:100%;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .foot{margin-top:24px;padding-top:10px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}.foot .note{flex-basis:100%;margin:0}
 .f select{padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+#dlg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:center;justify-content:center;z-index:50;padding:20px}.dbox{background:var(--card);border-radius:14px;padding:18px;max-width:320px;width:100%}.dbox p{margin:0 0 14px}.dbox .g{display:flex;gap:8px}.dbox .g button{flex:1}
+input[type=color]{width:38px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 </style>
 </head>
 <body>
@@ -79,20 +81,20 @@ button,input,select{font:inherit;color:inherit}
 <div class="wk" id="ww"><div class="hd" id="hd"></div><div class="sc" id="sc"><div class="gr" id="gr"></div></div></div><div class="wk" id="mw" style="display:none;padding:6px"></div>
 <div class="tabs" id="tabs"><button data-t="day">日程</button><button data-t="todo">待辦</button><button data-t="ov">總覽</button><button data-t="add">新增</button></div>
 <div id="main"></div>
-<div class="foot"><button class="nb" id="ex">匯出備份</button><button class="nb" id="im">匯入還原</button><input type="file" id="fl" accept="application/json,.json" hidden><div class="note" id="stat"></div></div>
+<div class="foot"><button class="nb" id="st">⚙ 設定</button><button class="nb" id="ex">匯出備份</button><button class="nb" id="im">匯入還原</button><input type="file" id="fl" accept="application/json,.json" hidden><div class="note" id="stat"></div></div><div id="dlg"></div>
 <script>
 const ICONS=['⭐','📌','🎂','💼','📚','🏃','🍽️','✈️','❤️','🎯','🐻','🐰','🐱','🐶','🦁','🐼','🐯','🦊','🐸','🐧','🦄','🐥','🌸','🌈','☀️','🌙','🍎','⚽','🎨','🎵','🚀','🧩'];
-let S={ev:[],tk:[]},tab='day',off=0,mo=0,view='w',editId=null,sel=ymd(new Date()),form={type:'ev',icon:'⭐',imp:false,subs:[]};
+let S={ev:[],tk:[]},tab='day',off=0,mo=0,doneOpen=false,view='w',editId=null,sel=ymd(new Date()),form={type:'ev',icon:'⭐',imp:false,subs:[]};
 let storeOk=true,pending=null,raw=null;
 function normalize(d){d=d&&typeof d=='object'?d:{};return{ev:Array.isArray(d.ev)?d.ev:[],tk:Array.isArray(d.tk)?d.tk:[],labels:d.labels&&typeof d.labels=='object'?d.labels:{},set:d.set&&typeof d.set=='object'?d.set:{}}}
 try{raw=localStorage.getItem('planner1')}catch(e){storeOk=false}
 if(raw){try{S=normalize(JSON.parse(raw))}catch(e){try{localStorage.setItem('planner1_bad',raw)}catch(_){}}}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-S=normalize(S);view=S.set.view=='m'?'m':'w';if(location.hash=='#month')view='m';if(location.hash=='#week')view='w';
+S=normalize(S);view=S.set.view=='m'?'m':'w';if(location.hash=='#month')view='m';if(location.hash=='#week')view='w';applyTheme();
 function save(){try{localStorage.setItem('planner1',JSON.stringify(S));storeOk=true}catch(e){storeOk=false}showStat()}
-function showStat(){const s=document.getElementById('stat');if(!s||pending)return;s.innerHTML=storeOk?`資料自動儲存在這個瀏覽器（${S.ev.length} 筆日程、${S.tk.length} 筆待辦）`:'<b style="color:var(--red)">⚠ 這個瀏覽器無法保存資料，關閉後會消失。請用「匯出備份」存檔，或改用 Safari／Chrome 開啟。</b>'}
+function showStat(){const s=document.getElementById('stat');if(!s||pending)return;s.innerHTML=storeOk?`資料自動儲存在這個瀏覽器（${S.ev.length} 筆日程、${S.tk.length} 筆待辦，約 ${Math.round(JSON.stringify(S).length/1024)} KB）`:'<b style="color:var(--red)">⚠ 這個瀏覽器無法保存資料，關閉後會消失。請用「匯出備份」存檔，或改用 Safari／Chrome 開啟。</b>'}
 function doExport(){const blob=new Blob([JSON.stringify({app:'planner',version:1,exported:new Date().toISOString(),data:S},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='planner-backup-'+ymd(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-function doImport(f){const r=new FileReader(),s=document.getElementById('stat');r.onload=()=>{try{const j=JSON.parse(r.result),x=j.data||j;if(!Array.isArray(x.ev)&&!Array.isArray(x.tk))throw 0;const d=normalize(x);pending=d;s.innerHTML=`備份內有 ${d.ev.length} 筆日程、${d.tk.length} 筆待辦，會取代目前的 ${S.ev.length} 筆日程、${S.tk.length} 筆待辦。<br><button class="nb" id="ok">確認還原</button> <button class="nb" id="no">取消</button>`;document.getElementById('ok').onclick=()=>{try{localStorage.setItem('planner1_prev',JSON.stringify(S))}catch(e){}S=pending;pending=null;view=S.set.view=='m'?'m':'w';save();renderAll()};document.getElementById('no').onclick=()=>{pending=null;showStat()}}catch(e){s.innerHTML='<b style="color:var(--red)">這不是有效的備份檔</b>'}};r.readAsText(f)}
+function doImport(f){const r=new FileReader(),s=document.getElementById('stat');r.onload=()=>{try{const j=JSON.parse(r.result),x=j.data||j;if(!Array.isArray(x.ev)&&!Array.isArray(x.tk))throw 0;const d=normalize(x);pending=d;s.innerHTML=`備份內有 ${d.ev.length} 筆日程、${d.tk.length} 筆待辦，會取代目前的 ${S.ev.length} 筆日程、${S.tk.length} 筆待辦。<br><button class="nb" id="ok">確認還原</button> <button class="nb" id="no">取消</button>`;document.getElementById('ok').onclick=()=>{try{localStorage.setItem('planner1_prev',JSON.stringify(S))}catch(e){}S=pending;pending=null;view=S.set.view=='m'?'m':'w';applyTheme();save();renderAll()};document.getElementById('no').onclick=()=>{pending=null;showStat()}}catch(e){s.innerHTML='<b style="color:var(--red)">這不是有效的備份檔</b>'}};r.readAsText(f)}
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function pd(s){const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -107,10 +109,14 @@ function renderWeek(){
  ds.forEach(d=>{const k=ymd(d);h+=`<div class="col ${k==td?'tdy':''}">`+S.ev.filter(e=>e.date==k&&!e.ad).map(e=>{const a=mins(e.start),b=Math.max(mins(e.end),a+30);return`<div class="ev ${e.imp?'imp':''} ${e.done?'done':''}" data-e="${e.id}" style="top:${a*.8}px;height:${(b-a)*.8}px">${e.icon}${esc(e.title)}</div>`}).join('')+'</div>'});
  document.getElementById('gr').innerHTML=h;
 }
-function lead(t){const hrs=(t.d||0)*24+(t.h||0)+(t.m||0)/60,dy=hrs/24;if(hrs<5)return 1;if(hrs<=120)return dy+2;if(hrs<=240)return dy+5;return dy*1.5}
-function units(){const u=[];S.tk.forEach(t=>{if(t.subs&&t.subs.length)t.subs.forEach((s,i)=>u.push({t,s,i,title:t.title+' › '+s.title,imp:t.imp,need:s.need,dl:s.dl,done:s.done}));else u.push({t,title:t.title,imp:t.imp,need:t.need,dl:t.dl,done:t.done})});return u}
+const PRE={safe:{t1:5,t2:5,t3:10,a:2,b:4,c:8,d:2},std:{t1:5,t2:5,t3:10,a:1,b:2,c:5,d:1.5},loose:{t1:5,t2:5,t3:10,a:0,b:1,c:3,d:1.2}};
+const THEMES=[['預設（橘＋紅）'],['海藍＋紅','#2f6fdb','#e5484d'],['森綠＋橘紅','#2e8b57','#e8590c'],['莓紫＋藍','#b5427a','#1c7ed6']];
+function ucfg(){const u=S.set.urg||{};return u.p=='custom'?{...PRE.std,auto:true,fixed:2,...(u.c||{})}:{...(PRE[u.p]||PRE.std),auto:true}}
+function lead(t){const C=ucfg(),hrs=(t.d||0)*24+(t.h||0)+(t.m||0)/60,dy=hrs/24;if(!C.auto)return C.fixed;if(hrs<C.t1)return C.a;if(hrs<=C.t2*24)return dy+C.b;if(hrs<=C.t3*24)return dy+C.c;return dy*C.d}
+function ruleText(){const C=ucfg(),nd=(S.set.urg||{}).nodl=='urgent'?'緊急':'不緊急';if(!C.auto)return `所有任務都在截止前${C.fixed}天進入緊急；沒填截止日→${nd}`;return `少於${C.t1}小時→前${C.a}天；${C.t1}小時~${C.t2}天→前(所需時間+${C.b})天；${C.t2}~${C.t3}天→前(所需時間+${C.c})天；超過${C.t3}天→前(所需時間×${C.d})天；沒填截止日→${nd}`}
+function units(){const u=[];S.tk.forEach(t=>{if(t.subs&&t.subs.length)t.subs.forEach((s,i)=>u.push({t,s,i,title:t.title+' › '+s.title,imp:t.imp,need:s.need,dl:s.dl,done:s.done,force:s.force}));else u.push({t,title:t.title,imp:t.imp,need:t.need,dl:t.dl,done:t.done,force:t.force})});return u}
 function left(dl){return Math.round((pd(dl)-new Date().setHours(0,0,0,0))/864e5)}
-function urgent(u){if(!u.dl)return false;return left(u.dl)<=lead(u.need||{})}
+function urgent(u){if(u.force=='u')return true;if(u.force=='n')return false;if(!u.dl)return (S.set.urg||{}).nodl=='urgent';return left(u.dl)<=lead(u.need||{})}
 function renderMain(){
  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
  const m=document.getElementById('main');
@@ -119,14 +125,17 @@ function renderMain(){
   m.innerHTML=`<div class="m note">${sel}</div>`+(l.length?l.map(e=>`<div class="row"><button class="ck ${e.done?'on':''}" data-done="${e.id}">${e.done?'✓':''}</button><div class="t" style="${e.done?'text-decoration:line-through;opacity:.5':''}">${e.icon} ${esc(e.title)}${e.imp?' <b style="color:var(--red)">重要</b>':''}<div class="m">${e.ad?'標記日期':e.start+' – '+e.end}${e.sid?' · 重複':''}${e.hm?' · 月曆不顯示':''}</div></div><button class="x" data-mo="${e.id}" title="是否顯示在月曆" style="${e.hm?'opacity:.3':''}">📅</button><button class="x" data-edit="${e.id}">✎</button><button class="x" data-del="${e.id}">×</button></div>`).join(''):'<div class="empty">這天沒有日程，點「新增」加入</div>');const us=units(),dls=us.map((u,i)=>[u,i]).filter(x=>x[0].dl==sel);if(dls.length)m.innerHTML+='<div class="note" style="margin-top:12px">⚑ 這天截止的待辦</div>'+dls.map(([u,i])=>`<div class="row"><button class="ck ${u.done?'on':''}" data-dd="${i}">${u.done?'✓':''}</button><div class="t" style="${u.done?'text-decoration:line-through;opacity:.5':''}">${esc(u.title)}${u.imp?' <b style="color:var(--red)">重要</b>':''}</div></div>`).join('');
  }else if(tab=='todo'){
   const us=units(),q=[[],[],[],[]];
-  us.forEach(u=>{q[(u.imp?0:2)+(urgent(u)?0:1)].push(u)});
+  us.forEach(u=>{if(!u.done)q[(u.imp?0:2)+(urgent(u)?0:1)].push(u)});
   const names=['立刻做','計畫安排','盡快處理','有空再做'];
-  const cell=i=>`<div class="q ${i==0?'q1':''}"><h4>${names[i]}</h4>`+q[i].map(u=>{const k=us.indexOf(u);return`<div class="it"><button class="ck ${u.done?'on':''}" data-td="${k}"></button><span data-te="${k}" style="flex:1;cursor:pointer;${u.done?'text-decoration:line-through;opacity:.5':''}">${esc(u.title)}</span>${u.dl&&!u.done?`<span class="left">剩${left(u.dl)}天</span>`:''}<button class="x" style="font-size:14px;padding:0" data-tx="${k}">×</button></div>`}).join('')+'</div>';
-  m.innerHTML=`<div class="mx"><div></div><div class="h">不緊急</div><div class="h">緊急</div><div class="v">重要</div>${cell(1)}${cell(0)}<div class="v">不重要</div>${cell(3)}${cell(2)}</div><div class="note">緊急依「所需時間」與截止日自動判斷：&lt;5小時→前1天；5小時~5天→前(所需時間+2)天；5~10天→前(所需時間+5)天；&gt;10天→前(所需時間×1.5)天；沒填截止日→不緊急。</div>`;
-  m.querySelectorAll('[data-td]').forEach(b=>b.onclick=()=>{const u=us[+b.dataset.td];(u.s||u.t).done=!(u.s||u.t).done;save();renderMain()});
+  const cell=i=>`<div class="q ${i==0?'q1':''}"><h4>${names[i]}</h4>`+q[i].map(u=>{const k=us.indexOf(u);return`<div class="it"><button class="ck ${u.done?'on':''}" data-td="${k}"></button><span data-te="${k}" style="flex:1;cursor:pointer;${u.done?'text-decoration:line-through;opacity:.5':''}">${esc(u.title)}</span>${u.dl&&!u.done?`<span class="left">剩${left(u.dl)}天</span>`:''}<button class="x" style="font-size:13px;padding:0;opacity:${u.force?1:.35}" data-fo="${k}" title="手動調整緊急程度">${u.force=='u'?'🔥':u.force=='n'?'🧊':'⚡'}</button><button class="x" style="font-size:14px;padding:0" data-tx="${k}">×</button></div>`}).join('')+'</div>';
+  m.innerHTML=`<div class="mx"><div></div><div class="h">不緊急</div><div class="h">緊急</div><div class="v">重要</div>${cell(1)}${cell(0)}<div class="v">不重要</div>${cell(3)}${cell(2)}</div><div class="note">緊急判定：${ruleText()}。點事項旁的 ⚡ 可手動調整：🔥 強制緊急、🧊 強制不緊急、再點一次回到自動；判定方式可在頁面最下方的「設定」修改。</div>`;
+  m.insertAdjacentHTML('beforeend',doneHtml(us));
+  const dtg=m.querySelector('[data-dtg]');if(dtg)dtg.onclick=()=>{doneOpen=!doneOpen;renderMain()};
+  m.querySelectorAll('[data-td]').forEach(b=>b.onclick=()=>{const u=us[+b.dataset.td],z=u.s||u.t;z.done=!z.done;z.doneAt=z.done?ymd(new Date()):undefined;save();renderMain()});
   m.querySelectorAll('[data-te]').forEach(b=>b.onclick=()=>{const u=us[+b.dataset.te];editId=u.t.id;form.type='tk';form.subs=JSON.parse(JSON.stringify(u.t.subs||[]));form.imp=u.t.imp;tab='add';renderMain();m.scrollIntoView({behavior:'smooth'})});
-  m.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>{const u=us[+b.dataset.tx];if(u.s){u.t.subs.splice(u.i,1)}else S.tk=S.tk.filter(x=>x!==u.t);save();renderMain()});
- }else if(tab=='ov')renderOv(m);else renderForm(m);
+  m.querySelectorAll('[data-fo]').forEach(b=>b.onclick=()=>{const u=us[+b.dataset.fo],z=u.s||u.t,c=z.force;z.force=!c?'u':c=='u'?'n':undefined;save();renderMain()});
+  m.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>{const u=us[+b.dataset.tx];askDel('確定要刪除「'+esc(u.title)+'」嗎？',()=>{if(u.s){u.t.subs.splice(u.i,1)}else S.tk=S.tk.filter(x=>x!==u.t);save();renderMain()})});
+ }else if(tab=='ov')renderOv(m);else if(tab=='set')renderSet(m);else renderForm(m);
 }
 function needHtml(p,v){v=v||{};return`<div class="g"><input type="number" min="0" id="${p}d" value="${v.d||''}">天<input type="number" min="0" id="${p}h" value="${v.h||''}">時<input type="number" min="0" id="${p}m" value="${v.m||''}">分</div>`}
 function getNeed(p){return{d:+document.getElementById(p+'d').value||0,h:+document.getElementById(p+'h').value||0,m:+document.getElementById(p+'m').value||0}}
@@ -137,7 +146,7 @@ function renderForm(m){
   h+=`<label>事項</label><input type="text" id="ft" value="${esc(V.title||'')}" placeholder="例如：開會">
   <label>日期</label><input type="date" id="fd" value="${V.date||sel}">
   <label><input type="checkbox" id="fad" ${AD?'checked':''}> 只標記日期（不指定時間）</label><div id="tm" style="${AD?'display:none':''}"><label>時間（起 – 迄）</label><div class="g"><input type="time" id="fs" value="${V.start||'09:00'}"><input type="time" id="fe" value="${V.end||'10:00'}"></div></div>
-  <label>圖標　目前：<span style="font-size:20px">${form.icon}</span>（會顯示在月曆上）</label>${recentHtml()}<div class="ic">${ICONS.map(ib).join('')}</div><div class="g" style="margin-top:6px"><input type="text" id="ci" placeholder="自訂：貼上任何表情符號或1–2個字"><button class="nb" type="button" id="cib">使用</button></div>
+  <label>圖標　目前：<span style="font-size:20px">${form.icon}</span>（會顯示在月曆上）</label>${recentHtml()}<div class="ic">${ICONS.map(ib).join('')}</div><div class="g" style="margin-top:6px"><input type="text" id="ci" placeholder="自訂：貼上任何表情符號或1–2個字"><button class="nb" type="button" id="cib">使用</button></div><label>圖標名稱（選填，月底統整會用到）</label><input type="text" id="ln" value="${esc(S.labels[form.icon]||'')}" placeholder="這個圖標代表誰／什麼事項">
   <label><input type="checkbox" id="fi" ${form.imp?'checked':''}> 重要（在週曆中醒目標示）</label><label><input type="checkbox" id="fm" ${SM?'checked':''}> 顯示在月曆上（可之後逐次調整）</label>${ed&&V.sid?'<label><input type="checkbox" id="fa"> 同時套用到此系列之後的所有日程</label>':`<label><input type="checkbox" id="rp" ${R.on?'checked':''}> 重複</label><div class="g">每<input type="number" min="1" id="rn" value="${R.n}"><select id="rt"><option value="d" ${R.t!='m'&&R.t!='y'?'selected':''}>天</option><option value="m" ${R.t=='m'?'selected':''}>個月（同日期）</option><option value="y" ${R.t=='y'?'selected':''}>年（同月同日）</option></select>一次，共<input type="number" min="1" max="200" id="rc" value="${R.c}">次</div><div class="g">或到<input type="date" id="ru" value="${R.u||''}">為止（填日期則以日期為準）</div>`}`;
  }else{
   h+=`<label>事項</label><input type="text" id="ft" value="${esc(V.title||'')}" placeholder="例如：期末報告">
@@ -153,7 +162,7 @@ function renderForm(m){
  const rt=document.getElementById('rt');if(rt)rt.onchange=()=>{if(rt.value!='d')document.getElementById('rn').value=1};
  const fad=document.getElementById('fad');if(fad)fad.onchange=()=>{document.getElementById('tm').style.display=fad.checked?'none':''};
  const cib=document.getElementById('cib');if(cib)cib.onclick=()=>{const c=Array.from(document.getElementById('ci').value.trim()).slice(0,2).join('');if(!c)return;keepRep();form.imp=document.getElementById('fi').checked;form.icon=c;const g=i=>document.getElementById(i),v=['ft','fd','fs','fe'].map(i=>g(i).value);renderForm(m);['ft','fd','fs','fe'].forEach((i,k)=>g(i).value=v[k])};
- const ds=document.getElementById('ds');if(ds)ds.onclick=()=>{S.ev=S.ev.filter(x=>!(x.sid==ed.sid&&x.date>=ed.date));editId=null;save();tab='day';renderAll()};
+ const ds=document.getElementById('ds');if(ds)ds.onclick=()=>{const n=S.ev.filter(x=>x.sid==ed.sid&&x.date>=ed.date).length;askDel('會刪除這筆及之後共 '+n+' 筆同系列日程，確定嗎？',()=>{S.ev=S.ev.filter(x=>!(x.sid==ed.sid&&x.date>=ed.date));editId=null;save();tab='day';renderAll()})};
  const cn=document.getElementById('cn');if(cn)cn.onclick=()=>{editId=null;form.sm=null;form.ad=null;form.rep=null;form.subs=[];form.imp=false;tab=t=='ev'?'day':'todo';renderAll()};
  const as=document.getElementById('as');
  if(as)as.onclick=()=>{collect();form.subs.push({title:'',need:{},dl:''});renderForm(m);restore()};
@@ -161,7 +170,7 @@ function renderForm(m){
   const title=document.getElementById('ft').value.trim();if(!title){document.getElementById('ft').focus();return}
   form.imp=document.getElementById('fi').checked;
   if(t=='ev'){const s=document.getElementById('fs').value,e=document.getElementById('fe').value;
-   const ad=document.getElementById('fad').checked;const o={title,date:document.getElementById('fd').value||sel,start:ad?'00:00':s,end:ad?'00:00':(e>s?e:s),ad,icon:form.icon,imp:form.imp,hm:!document.getElementById('fm').checked};if(ed){const old=ed.date;Object.assign(ed,o);if(!ed.sid)genRep(o,ed);if(ed.sid&&document.getElementById('fa')&&document.getElementById('fa').checked){const dd=Math.round((pd(o.date)-pd(old))/864e5);S.ev.filter(x=>x.sid==ed.sid&&x!==ed&&x.date>old).forEach(x=>{const nd=pd(x.date);nd.setDate(nd.getDate()+dd);Object.assign(x,{title:o.title,start:o.start,end:o.end,ad:o.ad,icon:o.icon,imp:o.imp,date:ymd(nd)})})}}
+   const ad=document.getElementById('fad').checked,ln=document.getElementById('ln').value.trim();if(ln)S.labels[form.icon]=ln;const o={title,date:document.getElementById('fd').value||sel,start:ad?'00:00':s,end:ad?'00:00':(e>s?e:s),ad,icon:form.icon,imp:form.imp,hm:!document.getElementById('fm').checked};if(ed){const old=ed.date;Object.assign(ed,o);if(!ed.sid)genRep(o,ed);if(ed.sid&&document.getElementById('fa')&&document.getElementById('fa').checked){const dd=Math.round((pd(o.date)-pd(old))/864e5);S.ev.filter(x=>x.sid==ed.sid&&x!==ed&&x.date>old).forEach(x=>{const nd=pd(x.date);nd.setDate(nd.getDate()+dd);Object.assign(x,{title:o.title,start:o.start,end:o.end,ad:o.ad,icon:o.icon,imp:o.imp,date:ymd(nd)})})}}
    else genRep(o,null);
    sel=o.date;tab='day';
   }else{collect();const o={title,imp:form.imp,need:getNeed('n'),dl:document.getElementById('fdl').value,subs:form.subs.filter(s=>s.title).map(s=>({done:false,...s}))};if(ed)Object.assign(ed,o);else S.tk.push({id:uid(),done:false,...o});tab='todo'}
@@ -171,6 +180,30 @@ function renderForm(m){
 let keep={};
 function collect(){const g=id=>document.getElementById(id);if(!g('ft'))return;keep={t:g('ft').value,i:g('fi').checked,n:getNeed('n'),dl:g('fdl').value};form.subs.forEach((s,i)=>{if(g('st'+i)){s.title=g('st'+i).value;s.need=getNeed('s'+i);s.dl=g('sd'+i).value}})}
 function restore(){const g=id=>document.getElementById(id);g('ft').value=keep.t;g('fi').checked=keep.i;g('nd').value=keep.n.d||'';g('nh').value=keep.n.h||'';g('nm').value=keep.n.m||'';g('fdl').value=keep.dl}
+function askDel(msg,fn){const d=document.getElementById('dlg');d.innerHTML=`<div class="dbox"><p>${msg}</p><div class="g"><button class="nb" id="dn">取消</button><button class="pri" id="dy" style="margin:0">刪除</button></div></div>`;d.style.display='flex';document.getElementById('dn').onclick=()=>{d.style.display='none'};document.getElementById('dy').onclick=()=>{d.style.display='none';fn()}}
+function applyTheme(){const T=S.set.th||{},r=document.documentElement.style;['ac','red','bg'].forEach(k=>{if(T[k])r.setProperty('--'+k,T[k]);else r.removeProperty('--'+k)});if(T.ac)r.setProperty('--acbg','color-mix(in srgb,'+T.ac+' 16%,var(--card))');else r.removeProperty('--acbg')}
+function renderSet(m){
+ const U=S.set.urg||{},p=U.p||'std',T=S.set.th||{},C=ucfg(),ps={safe:'保守型',std:'標準型',loose:'寬鬆型',custom:'自訂型'},ds={safe:'提早進入緊急',std:'預設規則',loose:'接近截止日才緊急',custom:'自行調整公式'};
+ const ni=(k,v,st)=>`<input type="number" step="${st||1}" min="0" data-uc="${k}" value="${v}" style="width:64px">`;
+ let h='<div class="f"><div class="note"><b>緊急判定方式</b></div><div class="seg" style="flex-wrap:wrap">'+Object.keys(ps).map(k=>`<button class="nb ${p==k?'on':''}" data-up="${k}">${ps[k]}</button>`).join('')+`</div><div class="note">${ds[p]}：${ruleText()}</div>`;
+ if(p=='custom')h+=`<label><input type="checkbox" data-uc="auto" ${C.auto?'checked':''}> 依任務所需時間自動計算</label>`+(C.auto?`<div class="g" style="flex-wrap:wrap">所需時間少於${ni('t1',C.t1)}小時→提前${ni('a',C.a,.5)}天</div><div class="g" style="flex-wrap:wrap;margin-top:6px">少於${ni('t2',C.t2)}天→所需時間＋${ni('b',C.b,.5)}天</div><div class="g" style="flex-wrap:wrap;margin-top:6px">少於${ni('t3',C.t3)}天→所需時間＋${ni('c',C.c,.5)}天</div><div class="g" style="flex-wrap:wrap;margin-top:6px">超過後→所需時間×${ni('d',C.d,.1)}天</div>`:`<div class="g">所有任務都提前${ni('fixed',C.fixed,.5)}天進入緊急</div>`);
+ h+=`<label>沒有截止日期的任務</label><select id="nd"><option value="not">不緊急</option><option value="urgent" ${U.nodl=='urgent'?'selected':''}>緊急</option></select>`;
+ h+='<div class="note" style="margin-top:18px"><b>顏色</b></div><div class="seg" style="flex-wrap:wrap">'+THEMES.map((t,i)=>`<button class="nb" data-tp="${i}">${t[0]}</button>`).join('')+`</div><div class="g" style="margin-top:8px;flex-wrap:wrap">主題色<input type="color" data-th="ac" value="${T.ac||'#d9622b'}">重要標記色<input type="color" data-th="red" value="${T.red||'#c8372d'}">背景色<input type="color" data-th="bg" value="${T.bg||'#faf8f5'}"></div><button class="nb" id="thr" style="margin-top:8px">恢復預設顏色</button><button class="pri" id="sdone">完成</button></div>`;
+ m.innerHTML=h;
+ m.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const k=b.dataset.up,V=S.set.urg=S.set.urg||{};if(k=='custom'&&!V.c){const c=ucfg();V.c={t1:c.t1,t2:c.t2,t3:c.t3,a:c.a,b:c.b,c:c.c,d:c.d,auto:true,fixed:2}}V.p=k;save();renderMain()});
+ m.querySelectorAll('[data-uc]').forEach(i=>i.onchange=()=>{const V=S.set.urg;V.c=V.c||{};V.c[i.dataset.uc]=i.type=='checkbox'?i.checked:Math.max(0,+i.value||0);save();renderMain()});
+ document.getElementById('nd').onchange=e=>{S.set.urg=S.set.urg||{};S.set.urg.nodl=e.target.value;save();renderMain()};
+ m.querySelectorAll('[data-th]').forEach(i=>i.oninput=()=>{S.set.th=S.set.th||{};S.set.th[i.dataset.th]=i.value;save();applyTheme()});
+ m.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{const t=THEMES[+b.dataset.tp],V=S.set.th=S.set.th||{};if(t[1]){V.ac=t[1];V.red=t[2]}else{delete V.ac;delete V.red}save();applyTheme();renderMain()});
+ document.getElementById('thr').onclick=()=>{S.set.th={};save();applyTheme();renderMain()};
+ document.getElementById('sdone').onclick=()=>{tab='day';renderAll()};
+}
+function doneHtml(us){
+ const at=u=>(u.s||u.t).doneAt||'',mk=ymd(new Date()).slice(0,7),L=us.map((u,i)=>[u,i]).filter(x=>x[0].done).sort((a,b)=>at(b[0]).localeCompare(at(a[0])));
+ const cm=L.filter(x=>at(x[0]).startsWith(mk)),ot=cm.filter(x=>x[0].dl&&at(x[0])<=x[0].dl).length,late=cm.filter(x=>x[0].dl&&at(x[0])>x[0].dl).length,nd=cm.length-ot-late;
+ let h=`<div class="row" data-dtg style="cursor:pointer;margin-top:14px"><div class="t"><b>✓ 本月完成 ${cm.length} 件</b><div class="m">準時 ${ot}・逾期 ${late}${nd?'・無截止日 '+nd:''}</div></div><span class="m">${doneOpen?'▾ 收起':'▸ 展開'}（共 ${L.length} 件）</span></div>`;
+ if(doneOpen)h+=L.length?L.map(([u,i])=>{const d=at(u),st=!d?'完成日未記錄':u.dl?(d<=u.dl?'準時':'逾期'):'';return`<div class="it" style="padding:6px 4px"><button class="ck on" data-td="${i}" title="取消完成">✓</button><span style="flex:1;opacity:.7">${esc(u.title)}<div class="m">${d}${st&&d?' · ':''}${st}</div></span><button class="x" style="font-size:14px;padding:0" data-tx="${i}">×</button></div>`}).join(''):'<div class="empty">還沒有完成的事項</div>';
+ return h}
 function nth(s,k,t){const b=pd(s);if(t=='d'){b.setDate(b.getDate()+k);return b}const y=b.getFullYear()+(t=='y'?k:0),m=b.getMonth()+(t=='m'?k:0),r=new Date(y,m+1,0);r.setDate(Math.min(b.getDate(),r.getDate()));return r}
 function genRep(o,ed){const g=i=>document.getElementById(i);if(!g('rp')||!g('rp').checked){if(!ed)S.ev.push({id:uid(),done:false,...o});return}
  const n=Math.max(1,+g('rn').value||1),u=g('ru').value,c=u?200:Math.min(200,Math.max(1,+g('rc').value||1)),sid=uid();
@@ -223,13 +256,14 @@ document.getElementById('gr').onclick=e=>{const v=e.target.closest('[data-e]');i
 document.getElementById('main').addEventListener('click',e=>{
  const d=e.target.closest('[data-done]'),x=e.target.closest('[data-del]');
  if(d){const v=S.ev.find(a=>a.id==d.dataset.done);v.done=!v.done;save();renderAll()}
- if(x){S.ev=S.ev.filter(a=>a.id!=x.dataset.del);save();renderAll()}
+ if(x){const v=S.ev.find(a=>a.id==x.dataset.del);askDel('確定要刪除「'+esc(v.title)+'」嗎？',()=>{S.ev=S.ev.filter(a=>a.id!=x.dataset.del);save();renderAll()})}
  const ed=e.target.closest('[data-edit]');if(ed)startEv(ed.dataset.edit);const mt=e.target.closest('[data-mo]');if(mt){const v=S.ev.find(a=>a.id==mt.dataset.mo);v.hm=!v.hm;save();renderAll()}
- const dd=e.target.closest('[data-dd]');if(dd){const u=units()[+dd.dataset.dd],z=u.s||u.t;z.done=!z.done;save();renderAll()}
+ const dd=e.target.closest('[data-dd]');if(dd){const u=units()[+dd.dataset.dd],z=u.s||u.t;z.done=!z.done;z.doneAt=z.done?ymd(new Date()):undefined;save();renderAll()}
 });
 renderAll();
 document.getElementById('sc').scrollTop=7*48;
 document.getElementById('ex').onclick=doExport;
+document.getElementById('st').onclick=()=>{tab='set';renderMain();document.getElementById('main').scrollIntoView({behavior:'smooth'})};
 document.getElementById('im').onclick=()=>document.getElementById('fl').click();
 document.getElementById('fl').onchange=e=>{const f=e.target.files[0];if(f)doImport(f);e.target.value=''};
 window.addEventListener('hashchange',()=>{if(location.hash=='#month'||location.hash=='#week'){view=location.hash=='#month'?'m':'w';renderAll()}});
